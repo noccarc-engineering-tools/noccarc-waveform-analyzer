@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "noccarc-waveform-analyzer"
+version = "1.0.0"
+description = "Noccarc waveform analyzer for STM Studio and Studio CSV/Excel logs"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Proprietary" }
+authors = [{ name = "Noccarc" }]
+dependencies = [
+    "streamlit>=1.36",
+    "pandas>=2.2",
+    "numpy>=1.26",
+    "plotly>=5.22",
+    "pywebview>=5.0",
+    "openpyxl>=3.1",
+]
+
+[project.scripts]
+noccarc-waveform-analyzer = "desktop_launcher:main"
+
+[tool.setuptools]
+py-modules = ["app", "desktop_launcher", "embed_analyser"]
+packages = ["core", "utils", "visualization"]
+
+[tool.setuptools.package-data]
+visualization = ["*.html", "*.css", "*.js"]

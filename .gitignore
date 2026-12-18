@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.streamlit/cache/
+_preview/
+*.log
+launcher.log
+embed.log
+.venv/
+venv/
+.env
+.env.*
+*.pem
+*credentials*

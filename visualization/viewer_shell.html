@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Noccarc Waveform Analyzer</title>
+  <style>/*__CSS__*/</style>
+</head>
+<body>
+  <div id="app">
+    <div id="main">
+      <aside id="readout">
+        <h2>Measurement</h2>
+        <p class="formula">Δt = |Time B - Time A|</p>
+        <table>
+          <thead>
+            <tr><th>Parameter</th><th>Value</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><button type="button" id="arm-a" class="arm">Cursor A</button></td>
+              <td><input id="cursor-a" type="number" step="any" disabled> ms</td>
+            </tr>
+            <tr>
+              <td><button type="button" id="arm-b" class="arm">Cursor B</button></td>
+              <td><input id="cursor-b" type="number" step="any" disabled> ms</td>
+            </tr>
+            <tr>
+              <td>Δ Time</td>
+              <td id="delta-time">-</td>
+            </tr>
+          </tbody>
+        </table>
+        <details id="more-info">
+          <summary>More info</summary>
+          <div id="derived"></div>
+        </details>
+        <div id="h-block"></div>
+        <div id="pairs"></div>
+        <div id="y-tools"></div>
+        <div id="signal-scale">
+          <h2>Signal scale</h2>
+          <p class="formula">Type a number to scale a trace up or down. Cursors keep the recorded value.</p>
+          <div id="scale-rows"></div>
+        </div>
+        <div id="snapshot">
+          <label>Test name<input id="snap-name" type="text" placeholder="hfot_step_response" autocomplete="off"></label>
+          <label>Folder
+            <span class="folder-row">
+              <input id="snap-folder" type="text" placeholder="C:\Captures\HFOT" autocomplete="off">
+              <button type="button" id="snap-browse">Browse</button>
+            </span>
+          </label>
+          <button type="button" id="snap-save">Take snapshot</button>
+          <p id="snap-status"></p>
+        </div>
+        <p id="integrity-note">Lines connect recorded samples for display. Cursor measurements read original timestamps and the selected columns. Values are not interpolated, resampled, smoothed, or modified.</p>
+      </aside>
+      <div id="rail-resize" title="Drag to resize the side panel"></div>
+      <div id="stage">
+        <div id="graph-bar">
+          <div id="toolbar">
+            <span class="cluster">
+              <span class="seg">
+                <button type="button" data-mode="pan" id="tool-pan">Select / Pan</button>
+                <button type="button" data-mode="cursors" id="tool-cursors">Measurement Cursors</button>
+                <button type="button" data-mode="hcursors" id="tool-hcursors">Horizontal Cursors</button>
+              </span>
+            </span>
+            <span class="cluster">
+              <span class="seg" id="snap-toggle">
+                <button type="button" id="mode-free">Free cursor</button>
+                <button type="button" id="mode-snap">Snap to sample</button>
+              </span>
+            </span>
+            <span class="cluster">
+              <span class="seg">
+                <button type="button" id="tool-1ms">1 ms/div</button>
+                <button type="button" id="tool-back" disabled>Previous view</button>
+                <button type="button" id="tool-forward" disabled>Next view</button>
+              </span>
+            </span>
+            <button type="button" id="tool-clear" class="text-btn">Clear Measurements</button>
+          </div>
+          <div id="scalebar">
+            <span class="group">
+              <span>Time</span>
+              <span class="seg">
+                <button type="button" id="tool-x-in" title="Zoom time in">Zoom in</button>
+                <button type="button" id="tool-x-out" title="Zoom time out">Zoom out</button>
+              </span>
+              <span class="seg">
+                <button type="button" id="tool-x-left" title="Move earlier">Move left</button>
+                <button type="button" id="tool-x-right" title="Move later">Move right</button>
+              </span>
+            </span>
+            <span class="group">
+              <span>Y</span>
+              <span class="seg">
+                <button type="button" id="tool-y-in" title="Zoom Y in">Zoom in</button>
+                <button type="button" id="tool-y-out" title="Zoom Y out">Zoom out</button>
+              </span>
+              <span class="seg">
+                <button type="button" id="tool-y-down" title="Move the Y window down">Move down</button>
+                <button type="button" id="tool-y-up" title="Move the Y window up">Move up</button>
+              </span>
+            </span>
+            <span class="scale-gap"></span>
+            <span class="seg">
+              <button type="button" id="tool-autoscale">Autoscale</button>
+              <button type="button" id="tool-reset">Reset View</button>
+              <button type="button" id="tool-fit">Fit entire acquisition</button>
+            </span>
+          </div>
+        </div>
+        <div id="plot-wrap" tabindex="0" title="Click the graph, then use the wheel or arrow keys">
+          <div id="plot"></div>
+          <canvas id="overlay"></canvas>
+          <div id="tip"></div>
+          <div id="boot">Loading waveform…</div>
+        </div>
+        <div id="scroller" title="Drag to pan the time window">
+          <div id="scroller-bar"></div>
+        </div>
+      </div>
+    </div>
+    <div id="status">
+      <span id="file-label"></span>
+      <span id="sample-count"></span>
+      <span id="window-label"></span>
+      <span id="status-text"></span>
+    </div>
+  </div>
+  <script>/*__PLOTLY__*/</script>
+  <script>/*__ANALYSIS__*/</script>
+  <script type="application/json" id="figure-json">__FIGURE_JSON__</script>
+  <script type="application/json" id="meta-json">__META_JSON__</script>
+  <script>/*__VIEWER__*/</script>
+</body>
+</html>
