@@ -45,6 +45,8 @@ class Acquisition:
     signals: list[Signal]
     warnings: list[str]
     frame: pd.DataFrame
+    x_title: str = "Time (ms)"
+    x_unit: str = "ms"
 
 
 def list_sheets(data: bytes, filename: str) -> list[str]:
@@ -58,7 +60,11 @@ def load_table(data: bytes, filename: str, sheet: str | None = None) -> RawTable
     if _is_excel(filename):
         return _load_excel(data, filename, sheet)
     text = _decode(data)
-    blob, separator = _prepare_text(text)
+    studio = _studio_log_text(text)
+    if studio is not None:
+        blob, separator = studio, "\t"
+    else:
+        blob, separator = _prepare_text(text)
     reader = csv.reader(StringIO(blob), delimiter=separator)
     rows = [row for row in reader if any(cell.strip() for cell in row)]
     if not rows:
@@ -81,8 +87,8 @@ def load_table(data: bytes, filename: str, sheet: str | None = None) -> RawTable
     normalized = [_pad(row, width) for row in body]
     frame = pd.DataFrame(normalized, columns=headers)
     frame = frame.loc[:, [column for column in frame.columns if _column_has_value(frame[column])]]
-    if frame.shape[1] < 2:
-        raise ValueError("Need a time column and at least one other column for Y.")
+    if frame.shape[1] < 1:
+        raise ValueError("The file has no columns with values.")
     return RawTable(frame=frame, filename=filename)
 
 
@@ -95,16 +101,21 @@ def detect_counter_column(columns: list[str]) -> str | None:
     return None
 
 
-def detect_mapping(columns: list[str]) -> dict[str, str | list[str]]:
-    """Time on X. Every other column is available for Y, in file order, under its own name."""
+def detect_mapping(columns: list[str]) -> dict[str, str | list[str] | bool]:
+    """Time on X when the file has a time column. Every other column is available for Y.
+
+    `has_time` is False when no column name looks like time; the caller then offers
+    sample number on X instead of blocking the file.
+    """
     time_col = None
     for column in columns:
         if _column_kind(column) == "time" and time_col is None:
             time_col = column
+    has_time = time_col is not None
     if time_col is None and columns:
         time_col = columns[0]
     signals = [column for column in columns if column != time_col]
-    return {"time": time_col or "", "signals": signals}
+    return {"time": time_col or "", "signals": signals, "has_time": has_time}
 
 
 def build_acquisition(
@@ -115,17 +126,39 @@ def build_acquisition(
     *,
     time_mode: str = "time",
 ) -> Acquisition:
+    """Map the rows onto X. time_mode is one of:
+
+    time    elapsed ms from a time column (unit detected or selected)
+    count   elapsed ms from a 1 ms task counter
+    sample  row number, 0 upwards; no time column needed
+    column  any column's values on X, unchanged
+    """
+    if time_mode == "sample":
+        time_col = ""
     require_signal_columns(time_col, signal_columns)
-    missing = [name for name in (time_col, *signal_columns) if name not in table.frame.columns]
+    needed = (*signal_columns,) if time_mode == "sample" else (time_col, *signal_columns)
+    missing = [name for name in needed if name not in table.frame.columns]
     if missing:
         raise ValueError("Column not found: " + ", ".join(missing) + ".")
 
-    time_text = table.frame[time_col].tolist()
     signal_text = {name: table.frame[name].tolist() for name in signal_columns}
+    if time_mode == "sample":
+        time_col = "sample_number"
+        time_text = [str(index) for index in range(len(table.frame))]
+    else:
+        time_text = table.frame[time_col].tolist()
     time_decimals = [parse_decimal(cell) for cell in time_text]
     wraps = 0
     modulus: int | None = None
-    if time_mode == "count":
+    x_title = "Time (ms)"
+    x_unit = "ms"
+    if time_mode in ("sample", "column"):
+        unit = ""
+        unit_source = "sample number" if time_mode == "sample" else "column values"
+        elapsed_all = [None if value is None else float(value) for value in time_decimals]
+        x_title = "Sample number" if time_mode == "sample" else time_col
+        x_unit = ""
+    elif time_mode == "count":
         elapsed_all, wraps, modulus = count_elapsed_ms(time_decimals)
         unit = "ms"
         unit_source = "1 ms task count"
@@ -138,7 +171,7 @@ def build_acquisition(
             unit, unit_source = detect_unit(time_col, present)
         elapsed_all = to_elapsed_ms(time_decimals, unit)
     else:
-        raise ValueError("Time reference must be Time or 1 ms task count.")
+        raise ValueError("X reference must be Time, 1 ms task count, Sample number or Other column.")
     kept_index: list[int] = []
     dropped = 0
     for index, moment in enumerate(elapsed_all):
@@ -147,7 +180,7 @@ def build_acquisition(
             continue
         kept_index.append(index)
     if not kept_index:
-        raise ValueError("No numeric timestamps were found in the selected time column.")
+        raise ValueError(f"No numeric values were found in the X column {time_col}.")
 
     order = sorted(kept_index, key=lambda index: (elapsed_all[index], index))
     reordered = order != kept_index
@@ -177,6 +210,15 @@ def build_acquisition(
         blank_signals=blank_signals,
         sample_count=len(elapsed),
     )
+    if time_mode == "column":
+        # Repeated X values are normal when a parameter is on X, so that warning is dropped.
+        warnings = [
+            f"Samples are drawn in order of {time_col}, not in capture order. Values were not changed."
+            if "reordered" in text
+            else text
+            for text in warnings
+            if "duplicated" not in text
+        ]
     if time_mode == "count" and wraps and modulus:
         warnings.append(
             f"The 1 ms task count wrapped {wraps} time(s) at {modulus}. "
@@ -202,6 +244,8 @@ def build_acquisition(
         signals=signals,
         warnings=warnings,
         frame=pd.DataFrame(frame_columns),
+        x_title=x_title,
+        x_unit=x_unit,
     )
 
 
@@ -237,8 +281,8 @@ def _load_excel(data: bytes, filename: str, sheet: str | None) -> RawTable:
     width = len(headers)
     frame = pd.DataFrame([_pad(row, width) for row in body], columns=headers)
     frame = frame.loc[:, [column for column in frame.columns if _column_has_value(frame[column])]]
-    if frame.shape[1] < 2:
-        raise ValueError("Need a time column and at least one other column for Y.")
+    if frame.shape[1] < 1:
+        raise ValueError("The Excel sheet has no columns with values.")
     return RawTable(frame=frame, filename=filename, sheet=chosen)
 
 
@@ -256,6 +300,34 @@ def _decode(data: bytes) -> str:
         except UnicodeDecodeError:
             continue
     return data.decode("latin-1", errors="replace")
+
+
+_STUDIO_PREFIX = "D:"
+
+
+def _studio_log_text(text: str) -> str | None:
+    """Turn an STMStudio "Syntax version" log into a tab-separated table.
+
+    Layout: a free-text preamble, then rows starting with "D:". The first D: row holds
+    variable names (time cell blank), the second holds "time(ms)" and the variable
+    addresses, and the rest are samples. Returns None when the text is not such a log.
+    """
+    lines = text.lstrip("\ufeff").splitlines()
+    head = [line.strip().lower() for line in lines[:20]]
+    if not any(line.startswith("syntax version") for line in head):
+        return None
+    rows = [line.split("\t")[1:] for line in lines if line.startswith(_STUDIO_PREFIX)]
+    if len(rows) < 3:
+        return None
+    names, units = rows[0], rows[1]
+    width = max(len(names), len(units))
+    header = []
+    for index in range(width):
+        name = names[index].strip() if index < len(names) else ""
+        unit = units[index].strip() if index < len(units) else ""
+        header.append(name or unit or f"column_{index + 1}")
+    body = ["\t".join(row) for row in rows[2:]]
+    return "\t".join(header) + "\n" + "\n".join(body)
 
 
 def _prepare_text(text: str) -> tuple[str, str]:

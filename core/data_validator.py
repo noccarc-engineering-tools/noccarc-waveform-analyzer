@@ -5,9 +5,9 @@ from __future__ import annotations
 
 def require_signal_columns(time_col: str, signal_columns: list[str]) -> None:
     if not signal_columns:
-        raise ValueError("Choose at least one column for the Y axis. Time stays on X.")
-    if time_col in signal_columns:
-        raise ValueError("The time column stays on X. Choose other columns for Y.")
+        raise ValueError("Choose at least one column for the Y axis.")
+    if time_col and time_col in signal_columns:
+        raise ValueError(f"{time_col} is on X. Choose other columns for Y.")
     if len(signal_columns) != len(set(signal_columns)):
         raise ValueError("Each Y-axis column can be selected once.")
 

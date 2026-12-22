@@ -10,6 +10,21 @@
 
   const figure = JSON.parse(document.getElementById("figure-json").textContent);
   const meta = JSON.parse(document.getElementById("meta-json").textContent);
+  const X_UNIT = typeof meta.xUnit === "string" ? meta.xUnit : "ms";
+  const X_TITLE = meta.xTitle || "Time (ms)";
+  const X_SUFFIX = X_UNIT ? " " + X_UNIT : "";
+  A.setXUnit(X_UNIT);
+  document.querySelectorAll(".x-unit").forEach(function (node) {
+    node.textContent = X_UNIT;
+  });
+  if (X_UNIT !== "ms") {
+    const oneMs = document.getElementById("tool-1ms");
+    if (oneMs) oneMs.style.display = "none";
+    const deltaCell = document.getElementById("delta-time");
+    if (deltaCell && deltaCell.previousElementSibling) {
+      deltaCell.previousElementSibling.textContent = "Δ X";
+    }
+  }
   const times = meta.t.slice();
   const signals = (meta.signals || []).map(function (signal) {
     return { name: signal.name, color: signal.color, y: signal.y.slice(), scale: 1, display: null };
@@ -390,7 +405,7 @@
       "xaxis.tickformat": format,
       "xaxis.minor.dtick": dtick / 5,
       "xaxis.showticklabels": true,
-      "xaxis.title.text": "Time (ms)",
+      "xaxis.title.text": X_TITLE,
       "yaxis.range": view.y,
       "yaxis.tick0": 0,
       "yaxis.dtick": yStep,
@@ -1082,8 +1097,8 @@
     const cursorA = (document.getElementById("cursor-a").value || "").trim();
     const cursorB = (document.getElementById("cursor-b").value || "").trim();
     const delta = (document.getElementById("delta-time").textContent || "").trim();
-    lines.push("Cursor A: " + (cursorA ? cursorA + " ms" : "-"));
-    lines.push("Cursor B: " + (cursorB ? cursorB + " ms" : "-"));
+    lines.push("Cursor A: " + (cursorA ? cursorA + X_SUFFIX : "-"));
+    lines.push("Cursor B: " + (cursorB ? cursorB + X_SUFFIX : "-"));
     lines.push("Δt: " + (delta || "-"));
     const labels = document.querySelectorAll("#derived .label");
     const values = document.querySelectorAll("#derived .value");
@@ -1260,7 +1275,7 @@
     document.getElementById("sample-count").textContent = meta.sampleCount + " samples";
     const dtick = A.majorDtick(state.view.x[1] - state.view.x[0]);
     document.getElementById("window-label").textContent =
-      A.formatMs(state.view.x[0]) + " to " + A.formatMs(state.view.x[1]) + " · " + dtick + " ms/div";
+      A.formatMs(state.view.x[0]) + " to " + A.formatMs(state.view.x[1]) + " · " + dtick + X_SUFFIX + "/div";
     let nearest = "";
     if (state.pointerInside && state.pointerX != null) {
       const index = A.nearestIndex(times, state.pointerX);

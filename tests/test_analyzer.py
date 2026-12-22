@@ -105,6 +105,53 @@ class TimestampTests(unittest.TestCase):
         self.assertEqual(float(acquisition.elapsed_ms[1]), 2.375)
         self.assertEqual(float(_values(acquisition, "blower_lpm")[1]), 9.25)
 
+    def test_stm_studio_txt_log_uses_d_rows(self):
+        text = (
+            "Syntax version=4\n"
+            "Wed Dec 16 14:25:10 2026\n"
+            "Starting process (10000000 clocks per sec)\n"
+            "\n"
+            "LogRawData=false\n"
+            "VarHeader=1\n"
+            "D:\t\tpid_air_ins.output\thfot_sensor_raw_data.ins_air_flow\n"
+            "D:\ttime(ms)\t(0x20014f88,7)\t(0x2000bc58,6)\n"
+            "D:\t0.07\t0.000000\t0.000000\n"
+            "D:\t1.04\t250.000000\t0.057398\n"
+        )
+        table = load_table(text.encode("utf-8"), "Step_Stair_Response.txt")
+        mapping = detect_mapping(list(table.frame.columns))
+        self.assertEqual(mapping["time"], "time(ms)")
+        self.assertEqual(
+            mapping["signals"], ["pid_air_ins.output", "hfot_sensor_raw_data.ins_air_flow"]
+        )
+        acquisition = build_acquisition(table, mapping["time"], mapping["signals"])
+        self.assertEqual(acquisition.time_unit, "ms")
+        self.assertAlmostEqual(float(acquisition.elapsed_ms[1]), 0.97)
+        self.assertEqual(float(_values(acquisition, "pid_air_ins.output")[1]), 250.0)
+
+    def test_file_without_time_column_opens_on_sample_number(self):
+        table = load_table(b"flow,pwm\n1.5,10\n2.5,20\n3.5,30\n", "no_time.csv")
+        mapping = detect_mapping(list(table.frame.columns))
+        self.assertFalse(mapping["has_time"])
+        acquisition = build_acquisition(table, "", ["flow", "pwm"], time_mode="sample")
+        self.assertEqual(acquisition.elapsed_ms.tolist(), [0.0, 1.0, 2.0])
+        self.assertEqual(acquisition.x_title, "Sample number")
+        self.assertEqual(acquisition.x_unit, "")
+        self.assertEqual(_values(acquisition, "flow").tolist(), [1.5, 2.5, 3.5])
+
+    def test_single_column_file_is_not_blocked(self):
+        table = load_table(b"flow\n1\n2\n", "one.csv")
+        acquisition = build_acquisition(table, "", ["flow"], time_mode="sample")
+        self.assertEqual(acquisition.elapsed_ms.tolist(), [0.0, 1.0])
+
+    def test_any_column_can_be_x_without_unit_conversion(self):
+        table = load_table(b"time_ms,pwm,flow\n0,30,3\n1,10,1\n2,20,2\n", "xy.csv")
+        acquisition = build_acquisition(table, "pwm", ["flow"], time_mode="column")
+        self.assertEqual(acquisition.elapsed_ms.tolist(), [10.0, 20.0, 30.0])
+        self.assertEqual(_values(acquisition, "flow").tolist(), [1.0, 2.0, 3.0])
+        self.assertEqual(acquisition.x_title, "pwm")
+        self.assertTrue(any("in order of pwm" in text for text in acquisition.warnings))
+
     def test_one_millisecond_task_count_continues_through_wraps_and_jumps(self):
         elapsed, wraps, modulus = count_elapsed_ms(
             [Decimal(value) for value in (9998, 9999, 2, 5)]

@@ -199,12 +199,11 @@ def listener_pid(port: int) -> int | None:
 
 
 def _source_stamp() -> str:
-    paths = (
-        APP,
-        ROOT / "visualization" / "viewer.js",
-        ROOT / "visualization" / "viewer_shell.html",
-        ROOT / "visualization" / "viewer.css",
-    )
+    """Every file the running server loads. Any change here restarts the server on next launch."""
+    paths = [APP, ROOT / "desktop_launcher.py"]
+    for folder in ("core", "utils", "visualization"):
+        for pattern in ("*.py", "*.js", "*.html", "*.css"):
+            paths.extend(sorted((ROOT / folder).glob(pattern)))
     parts = []
     for path in paths:
         try:

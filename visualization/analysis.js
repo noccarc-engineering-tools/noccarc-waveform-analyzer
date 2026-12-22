@@ -36,13 +36,20 @@
     return right - left;
   }
 
+  // X unit shown after every X value. "ms" for time; "" when X is sample number or another column.
+  let xUnit = "ms";
+
+  function setXUnit(unit) {
+    xUnit = typeof unit === "string" ? unit : "ms";
+  }
+
   function formatMs(value) {
     if (typeof value !== "number" || !Number.isFinite(value)) return "-";
     const trimmed = value.toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
     const dot = trimmed.indexOf(".");
     const decimals = dot === -1 ? 0 : trimmed.length - dot - 1;
     const body = decimals >= 3 ? trimmed : value.toFixed(3);
-    return body + " ms";
+    return xUnit ? body + " " + xUnit : body;
   }
 
   function formatNumber(value) {
@@ -126,6 +133,7 @@
     nearestIndex: nearestIndex,
     deltaSignal: deltaSignal,
     formatMs: formatMs,
+    setXUnit: setXUnit,
     formatNumber: formatNumber,
     majorDtick: majorDtick,
     tickFormat: tickFormat,

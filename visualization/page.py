@@ -37,6 +37,8 @@ def build_meta(acquisition, *, embedded: bool, snapshot_url: str = "", shared_fo
         "filename": acquisition.filename,
         "timeName": acquisition.time_name,
         "timeUnit": acquisition.time_unit,
+        "xTitle": getattr(acquisition, "x_title", "Time (ms)"),
+        "xUnit": getattr(acquisition, "x_unit", "ms"),
         "t": elapsed,
         "signals": [
             {"name": signal.name, "color": trace_color(index), "y": _numbers(signal.values)}

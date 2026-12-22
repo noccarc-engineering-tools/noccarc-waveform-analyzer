@@ -121,7 +121,8 @@ def _load_source():
     uploaded = st.sidebar.file_uploader(
         "CSV or Excel",
         type=["csv", "txt", "xlsx", "xlsm"],
-        help="Time stays on X in milliseconds. Every selected column is drawn on the same graph. The scale opens on the captured values.",
+        help="Time goes on X in milliseconds when the file has it; otherwise pick Sample number or any column for X. "
+        "Every selected column is drawn on the same graph. The scale opens on the captured values.",
     )
     if uploaded is not None:
         token = f"{uploaded.name}:{uploaded.size}"
@@ -175,13 +176,30 @@ counter_name = detect_counter_column(columns)
 file_key = f"{filename}|{sheet or ''}"
 if st.session_state.get("ref_source") != file_key:
     st.session_state["ref_source"] = file_key
-    st.session_state["time_reference"] = "1 ms task count" if counter_name else "Time"
+    if counter_name:
+        st.session_state["time_reference"] = "1 ms task count"
+    elif detected["has_time"]:
+        st.session_state["time_reference"] = "Time"
+    else:
+        st.session_state["time_reference"] = "Sample number"
 time_reference = st.sidebar.radio(
-    "Time reference",
-    ["Time", "1 ms task count"],
+    "X axis",
+    ["Time", "1 ms task count", "Sample number", "Other column"],
     key="time_reference",
+    help="Time and 1 ms task count put elapsed ms on X. Sample number needs no time column. "
+    "Other column puts any parameter on X, using its values as recorded.",
 )
-if time_reference == "1 ms task count":
+if time_reference == "Sample number":
+    time_col = ""
+    unit_override = None
+    time_mode = "sample"
+    st.sidebar.caption("X is the row number in the file, from 0. No time column is needed.")
+elif time_reference == "Other column":
+    time_col = st.sidebar.selectbox("X column", columns, key="x_other_column")
+    unit_override = None
+    time_mode = "column"
+    st.sidebar.caption("X uses this column's values as recorded. No unit conversion is applied.")
+elif time_reference == "1 ms task count":
     if st.session_state.get("count_source") != file_key:
         st.session_state["count_source"] = file_key
         st.session_state["count_column"] = counter_name if counter_name in columns else columns[0]
@@ -211,7 +229,7 @@ chosen = st.sidebar.multiselect(
 signal_columns = [name for name in others if name in chosen]
 
 if not signal_columns:
-    st.info("Choose at least one Y column. Time stays on X.")
+    st.info("Choose at least one Y column.")
     st.stop()
 
 try:
@@ -229,21 +247,24 @@ except ValueError as error:
 stats = sampling_statistics(acquisition.elapsed_ms)
 if acquisition.unit_source == "1 ms task count":
     st.sidebar.caption("X is elapsed milliseconds from the 1 ms task count, including its jumps.")
-else:
+elif acquisition.x_unit == "ms":
     st.sidebar.caption(
         f"Time axis is elapsed milliseconds. Source unit: {UNIT_LABEL[acquisition.time_unit]} ({acquisition.unit_source})."
     )
 for warning in acquisition.warnings:
     st.sidebar.warning(warning)
 
-stat_rows = [
-    ("Samples", str(stats["sample_count"])),
-    ("Duration", format_ms(stats["duration_ms"])),
-    ("Minimum Δt", format_ms(stats["min_interval_ms"])),
-    ("Maximum Δt", format_ms(stats["max_interval_ms"])),
-    ("Average Δt", format_ms(stats["average_interval_ms"])),
-    ("Jitter (std dev)", format_ms(stats["jitter_ms"])),
-]
+if acquisition.x_unit == "ms":
+    stat_rows = [
+        ("Samples", str(stats["sample_count"])),
+        ("Duration", format_ms(stats["duration_ms"])),
+        ("Minimum Δt", format_ms(stats["min_interval_ms"])),
+        ("Maximum Δt", format_ms(stats["max_interval_ms"])),
+        ("Average Δt", format_ms(stats["average_interval_ms"])),
+        ("Jitter (std dev)", format_ms(stats["jitter_ms"])),
+    ]
+else:
+    stat_rows = [("Samples", str(stats["sample_count"])), ("X axis", acquisition.x_title)]
 st.sidebar.table({"Parameter": [row[0] for row in stat_rows], "Value": [row[1] for row in stat_rows]})
 st.sidebar.download_button(
     "Download elapsed CSV",
